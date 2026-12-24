@@ -1,0 +1,7 @@
+aiogram[redis]>=3.13,<4
+SQLAlchemy[asyncio]>=2.0
+aiosqlite>=0.20
+asyncpg>=0.29
+pydantic-settings>=2.4
+greenlet>=3.1
+alembic>=1.13
