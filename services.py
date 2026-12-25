@@ -20,7 +20,9 @@ async def create_ticket(uid, op, body, photos):
         t=Ticket(user_id=uid,operator=op,text=body); s.add(t); await s.flush()
         for f in photos: s.add(TicketPhoto(ticket_id=t.id,file_id=f))
         await s.commit(); return t.id
-
+        async def add_photo(tid, file_id):
+    async with Session() as s:
+        s.add(TicketPhoto(ticket_id=tid,file_id=file_id)); await s.commit()
 async def ticket(ticket_id):
     async with Session() as s: return await s.get(Ticket,ticket_id)
 
