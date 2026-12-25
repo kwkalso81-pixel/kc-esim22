@@ -301,9 +301,9 @@ async def admin_actions(c:CallbackQuery,state:FSMContext):
         lang=await language_of(c.from_user.id)
         await c.message.answer("🔙 Клиентский режим включён.",reply_markup=reply_menu(lang))
         await c.answer()
-elif action=="ops":
+    elif action=="ops":
         await c.message.answer("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
-        elif action=="optoggle":
+    elif action=="optoggle":
         name=c.data.split(":",1)[1]
         st=ops_status(); st[name]=not st.get(name,True)
         os.makedirs("data",exist_ok=True)
