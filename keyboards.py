@@ -61,7 +61,7 @@ def admin_menu():
     items = [
         ("📋 Заявки", "adm:list:all"), ("📊 Статистика", "adm:analytics"), ("👥 Пользователи", "adm:users"),
         ("📣 Рассылки", "adm:broadcast"), ("🛡 Блокировки", "adm:users"), ("⭐ VIP-клиенты", "adm:vip_users"),
-        ("🗄 Архив", "adm:archive"), ("📄 Экспорт CSV", "adm:csv"), ("⚙️ Настройки", "adm:settings"),
+        ("🗄 Архив", "adm:archive"), ("📄 Экспорт CSV", "adm:csv"), ("⚙️ Настройки", "adm:settings"), ("✉️ Операторы", "adm:ops"),
         ("📜 Журнал действий", "adm:audit"), ("💾 Резервные копии", "adm:backup"), ("💬 Шаблоны ответов", "adm:templates_manage"),
         ("🔎 Поиск заявок", "adm:search"), ("🕒 Планировщик", "adm:schedule"), ("🟢 Состояние системы", "adm:health"),
         ("🆕 Новые", "adm:list:new"), ("🔄 В работе", "adm:list:active"), ("✅ Выполненные", "adm:list:done"),
