@@ -169,8 +169,8 @@ async def client_reply_start(c:CallbackQuery,state:FSMContext):
     tid=int(c.data.split(":",1)[1]); t=await ticket(tid)
     if not t or t.user_id!=c.from_user.id: return await c.answer("Недоступно",show_alert=True)
     await state.update_data(ticket_id=tid); await state.set_state(Flow.customer_reply)
-    await c.message.answer(f"Надішліть повідомлення для заявки #{tid}:")
-    await c.answer()
+    lang=await language_of(c.from_user.id)
+    await c.message.answer(f"Отправьте ответ для заявки #{tid}:" if lang=="ru" else f"Send your reply for ticket #{tid}:")
 
 @router.message(Flow.customer_reply)
 async def client_reply_send(m:Message,state:FSMContext):
