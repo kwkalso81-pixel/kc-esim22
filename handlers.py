@@ -387,7 +387,7 @@ async def status(c:CallbackQuery):
     if uid:
         try:
            lang=await language_of(uid)
-           names={"new": ("Новая", "New"), "active": ("Активна", "Active"), "done": ("Выполнена", "Done"), "rejected": ("Отклонена", "Rejected"), "cancelled": ("Отменена", "Cancelled")}
+           names={"new": ("QR код, принят на проверку", "New"), "active": ("QR код принят в работу", "Active"), "done": ("Работа по QR коду выполнена", "Done"), "rejected": ("QR не скан", "Rejected"), "cancelled": ("Отменена", "Cancelled")}
            ru_st, en_st = names.get(st, (st, st))
            msg=f"Статус заявки #{tid}: {ru_st}" if lang=="ru" else f"Ticket #{tid} status: {en_st}"
            await c.bot.send_message(uid,msg)
