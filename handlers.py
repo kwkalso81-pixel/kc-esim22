@@ -36,13 +36,13 @@ async def start(m:Message,state:FSMContext):
     link=settings.start_link.lstrip("@")
     text=f"╔════════════════════╗\n  <b>KЦ / E-SIM CONTROL</b>\n╚════════════════════╝\n\n⚡ {welcome}\n\n⌁ <a href='https://t.me/{link}'>{settings.start_link}</a>"
     if settings.start_image_file_id:
-        await m.answer_photo(settings.start_image_file_id,caption=text,reply_markup=main_menu(lang))
+        await m.answer_photo(settings.start_image_file_id,caption=text,reply_markup=reply_menu(lang))
     elif settings.start_image_path and os.path.exists(settings.start_image_path):
-        await m.answer_photo(FSInputFile(settings.start_image_path),caption=text,reply_markup=main_menu(lang))
+        await m.answer_photo(FSInputFile(settings.start_image_path),caption=text,reply_markup=reply_menu(lang))
     else:
-        await m.answer(text,reply_markup=main_menu(lang))
+        await m.answer(text,reply_markup=reply_menu(lang))
 
-@router.message(F.text.in_({"🌐 Язык","🌐 Language"}))
+@router.message(F.text.in_({"🌐 Язык","🌐 Language","🌐 Язык: Русский ▼","🌐 Language: English ▼"}))
 async def language_menu(m:Message): await m.answer("Выберите язык / Choose language:",reply_markup=language_kb())
 
 @router.callback_query(F.data.startswith("lang:"))
