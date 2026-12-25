@@ -61,11 +61,48 @@ async def new_ticket(m:Message,state:FSMContext):
     await state.set_state(Flow.description)
     await m.answer("Выберите оператора:",reply_markup=operators_kb())
 
-@router.callback_query(F.data=="home")
-async def home(c:CallbackQuery,state:FSMContext):
-    await state.clear(); lang=await language_of(c.from_user.id)
-    await c.message.answer("Главное меню",reply_markup=main_menu(lang));await c.answer()
-
+@router.callback_query(F.data.startswith("menu:"))
+async def menu_cb(c:CallbackQuery,state:FSMContext):
+    action=c.data.split(":",1)[1]
+    lang=await language_of(c.from_user.id)
+    if action=="create":
+        if await register_user(c.from_user): return await c.message.answer("🚫")
+        await state.set_state(Flow.description)
+        await c.message.answer("Выберите оператора:" if lang=="ru" else "Choose an operator:",reply_markup=operators_kb())
+    elif action=="orders":
+        async with Session() as s:
+            items=list(await s.scalars(_import__('sqlalchemy').select(Ticket).where(Ticket.user_id==c.from_user.id,Ticket.is_archived==False)))
+        if not items: return await c.message.answer("Заявок пока нет." if lang=="ru" else "No tickets yet.")
+            labels={"new":"🟦 Новая","active":"🟨 В работе","done":"🟩 Выполнена","rejected":"🟥 Отклонена"}
+        en={"new":"New","active":"Active","done":"Done","rejected":"Rejected"}
+        for t in items:
+            rows=[]
+            if t.status=="done" and t.rating is None:
+                rows.append([InlineKeyboardButton(text=str(x)+"⭐",callback_data=f"rate:{t.id}:{x}") for x in range(1,6)])
+            rows.append([InlineKeyboardButton(text="💬 Написать по заявке" if lang=="ru" else "💬 Reply to ticket",callback_data=f"clientreply:{t.id}")])
+            kb=InlineKeyboardMarkup(inline_keyboard=rows)
+            st=labels.get(t.status,t.status) if lang=="ru" else en.get(t.status,t.status)
+            await c.message.answer(f"#{t.id} · {t.operator} · {st}",reply_markup=kb)
+    elif action=="lang":
+        await c.message.answer("Выберите язык / Choose language:",reply_markup=language_kb())
+elif action=="vip":
+        async with Session() as s:
+            u=await s.get(User,c.from_user.id)
+        if not u: return await c.message.answer("Сначала нажмите /start" if lang=="ru" else "Please press /start first")
+        if u.is_vip:
+            msg="⭐ Ваш VIP-статус активен. Спасибо, что вы с КС e-SIM!" if lang=="ru" else "⭐ Your VIP status is active. Thank you for being with KC e-SIM!"
+        else:
+            msg="VIP-статус пока не активен. Напишите в поддержку, чтобы узнать условия." if lang=="ru" else "VIP status is not active yet. Contact support to learn the terms."
+            await c.message.answer(msg)
+    elif action=="support":
+        await c.message.answer("Создайте заявку, выберите оператора, опишите вопрос и добавьте фотографии. /cancel — отмена." if lang=="ru" else "Create a request, choose an operator, describe your question and add photos. /cancel to cancel.")
+        elif action=="about":
+        text="КС e-SIM — сервис обработки заявок по eSIM. Мы помогаем клиентам и сопровождаем обращения по выбранным направлениям." if lang=="ru" else "KC e-SIM is an eSIM ticket service. We help customers and handle requests across selected directions."
+        await c.message.answer(text)
+elif action=="service":
+        text="Операторы: БТВ, Газпром, Альфа. Поддержка заявок и ответы администратора доступны через меню бота." if lang=="ru" else "Operators: BTB, Gazprom, Alfa. Ticket support and admin replies are available via the bot menu."
+        await c.message.answer(text)
+await c.answer()
 @router.callback_query(F.data.startswith("operator:"))
 async def operator(c:CallbackQuery,state:FSMContext):
     op=c.data.split(":",1)[1]
