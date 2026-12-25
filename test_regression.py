@@ -15,7 +15,7 @@ class RegressionTests(unittest.TestCase):
 
     def test_only_approved_operators(self):
         src = (ROOT / "handlers.py").read_text(encoding="utf-8")
-        self.assertIn('{"ВТБ", "Газпром", "Альфа"}', src)
+        self.assertIn('{"ВТБ", "Газпром", "Альфа", "Ростелеком",}', src)
 
     def test_admin_fsm_handlers_are_guarded(self):
         src = (ROOT / "handlers.py").read_text(encoding="utf-8")
