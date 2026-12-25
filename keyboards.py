@@ -1,14 +1,22 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-
 def main_menu(lang="ru"):
     labels = {
-        "ru": ["✍️ Создать заявку", "📦 Мои заявки", "🌐 Язык", "⭐ VIP статус", "💬 Поддержка", "ℹ️ О нас", "📊 О сервисе"],
-        "en": ["✍️ Create request", "📦 My requests", "🌐 Language", "⭐ VIP status", "💬 Support", "ℹ️ About us", "📊 Service info"]
-    }[lang]
-    return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=labels[0]),KeyboardButton(text=labels[1])],
-        [KeyboardButton(text=labels[2]),KeyboardButton(text=labels[3])],
-        [KeyboardButton(text=labels[4]),KeyboardButton(text=labels[5])],
-        [KeyboardButton(text=labels[6])]], resize_keyboard=True)
+    "ru": {"create": "✍️ Создать заявку", "orders": "📦 Мои заявки",
+           "lang": "🌐 Язык: Русский ▼", "vip": "⭐ VIP статус",
+           "support": "💬 Поддержка", "about": "ℹ️ О нас", "service": "📊 О сервисе"},
+    "en": {"create": "✍️ Create request", "orders": "📦 My requests",
+           "lang": "🌐 Language: English ▼", "vip": "⭐ VIP status",
+           "support": "💬 Support", "about": "ℹ️ About us", "service": "📊 Service info"}
+}[lang]
+return InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text=labels["create"], callback_data="menu:create"),
+     InlineKeyboardButton(text=labels["orders"], callback_data="menu:orders")],
+    [InlineKeyboardButton(text=labels["lang"], callback_data="menu:lang"),
+     InlineKeyboardButton(text=labels["vip"], callback_data="menu:vip")],
+    [InlineKeyboardButton(text=labels["support"], callback_data="menu:support"),
+     InlineKeyboardButton(text=labels["about"], callback_data="menu:about")],
+    [InlineKeyboardButton(text=labels["service"], callback_data="menu:service")],
+])
 
 def operators_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
