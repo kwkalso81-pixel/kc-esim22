@@ -74,10 +74,10 @@ def admin_menu():
 
 def ticket_actions(tid, archived=False):
     rows = [
-        [InlineKeyboardButton(text="🟦 Новая",callback_data=f"status:{tid}:new"),
-         InlineKeyboardButton(text="🟨 В работе",callback_data=f"status:{tid}:active")],
+        [InlineKeyboardButton(text="🟦 На проверку",callback_data=f"status:{tid}:new"),
+         InlineKeyboardButton(text="🟨 В работу",callback_data=f"status:{tid}:active")],
         [InlineKeyboardButton(text="🟩 Выполнена",callback_data=f"status:{tid}:done"),
-         InlineKeyboardButton(text="🟥 Отклонена",callback_data=f"status:{tid}:rejected")],
+         InlineKeyboardButton(text="🟥 Отклонить",callback_data=f"status:{tid}:rejected")],
         [InlineKeyboardButton(text="⚡ Приоритет",callback_data=f"priority:{tid}:Ваш QR код в приоритете"),
          InlineKeyboardButton(text="✉️ Ответить",callback_data=f"reply:{tid}")],        
         [InlineKeyboardButton(text="📝 Заметка",callback_data=f"note:{tid}"),
