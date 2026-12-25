@@ -105,7 +105,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
     elif action=="service":
         text="Операторы: БТВ, Газпром, Альфа. Поддержка заявок и ответы администратора доступны через меню бота." if lang=="ru" else "Operators: BTB, Gazprom, Alfa. Ticket support and admin replies are available via the bot menu."
         await c.message.answer(text)
-await c.answer()
+    await c.answer()
 @router.callback_query(F.data.startswith("operator:"))
 async def operator(c:CallbackQuery,state:FSMContext):
     op=c.data.split(":",1)[1]
