@@ -109,7 +109,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
 @router.callback_query(F.data.startswith("closed:"))
 async def closed_operator(c:CallbackQuery):
     await c.answer("🚫 Этот оператор закрыт", show_alert=True)
-    @router.callback_query(F.data.startswith("optoggle:"))
+@router.callback_query(F.data.startswith("optoggle:"))
 async def optoggle_op(c:CallbackQuery):
     if not admin(c.from_user.id): return await c.answer("Нет доступа", show_alert=True)
     name=c.data.split(":",1)[1]
