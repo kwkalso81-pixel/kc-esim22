@@ -14,9 +14,9 @@ class Settings(BaseSettings):
     backup_dir: str = Field("backups", alias="BACKUP_DIR")
     start_image_file_id: str = Field("", alias="START_IMAGE_FILE_ID")
     start_image_path: str = Field("assets_welcome.png", alias="START_IMAGE_PATH")
-    welcome_text_ru: str = Field("Добро пожаловать! Выберите действие в меню.", alias="WELCOME_TEXT_RU")
+    welcome_text_ru: str = Field("Добро пожаловать! Выберите банк в меню.", alias="WELCOME_TEXT_RU")
     welcome_text_en: str = Field("Welcome! Choose an action from the menu.", alias="WELCOME_TEXT_EN")
-    auto_reply_ru: str = Field("Заявка получена. Администратор скоро свяжется с вами.", alias="AUTO_REPLY_RU")
+    auto_reply_ru: str = Field("QR код отправлен. ответ придет сюда.", alias="AUTO_REPLY_RU")
     auto_reply_en: str = Field("Your request has been received. An administrator will contact you soon.", alias="AUTO_REPLY_EN")
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
