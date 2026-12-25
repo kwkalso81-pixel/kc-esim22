@@ -133,27 +133,23 @@ async def description(m:Message,state:FSMContext):
     if not d.get("operator"): return await m.answer("Сначала выберите оператора кнопкой «Создать заявку».")
     await state.update_data(description=m.text)
     await state.set_state(Flow.photos)
-    await m.answer(f"Пришлите до {min(settings.max_photos,5)} фото или /done для создания заявки.")
+    await m.answer("📎 Пришлите фото заявки прикрепив номер телефона/стоимость тарифа если он не оплачен.")
 
 @router.message(Flow.photos,F.photo)
 async def photo(m:Message,state:FSMContext):
-    d=await state.get_data(); arr=d.get("photos",[])
-    if len(arr)>=min(settings.max_photos,5):return await m.answer("Лимит фото достигнут. /done")
-    arr.append(m.photo[-1].file_id);await state.update_data(photos=arr)
-    await m.answer(f"Фото добавлено: {len(arr)}/{min(settings.max_photos,5)}. /done — завершить.")
-
-@router.message(Flow.photos,Command("done"))
-async def finish(m:Message,state:FSMContext):
     d=await state.get_data()
-    tid=await create_ticket(m.from_user.id,d["operator"],d["description"],d.get("photos",[]))
-    lang=await language_of(m.from_user.id)
-    await state.clear()
-    auto=settings.auto_reply_ru if lang=="ru" else settings.auto_reply_en
-    await m.answer(f"✅ Заявка #{tid} создана.\n{auto}",reply_markup=main_menu(lang))
-    for uid in settings.admins:
-        try: await m.bot.send_message(uid,f"🆕 Новая заявка #{tid}\nОператор: {d['operator']}\nКлиент: {m.from_user.id}")
-        except Exception: pass
-
+    tid=d.get("ticket_id")
+    if tid is None:
+        tid=await create_ticket(m.from_user.id,d["operator"],d["description"],[m.photo[-1].file_id])
+        await state.update_data(ticket_id=tid)
+        for uid in settings.admins:
+            try: await m.bot.send_message(uid,f"🆕 Новая заявка #{tid}\nОператор: {d['operator']}\nКлиент: {m.from_user.id}")
+            except Exception: pass
+        lang=await language_of(m.from_user.id)
+        await m.answer(f"✅ Заявка #{tid} создана. Ещё фото — добавится к ней.",reply_markup=reply_menu(lang))
+    else:
+        await add_photo(tid,m.photo[-1].file_id)
+        await m.answer(f"📎 Фото добавлено к заявке #{tid}.")
 @router.message(F.text.in_({"📂 Мои заявки","📂 My tickets","📦 Мои заявки","📦 My requests"}))
 async def my_tickets(m:Message):
     async with Session() as s:
