@@ -109,6 +109,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
 @router.callback_query(F.data.startswith("closed:"))
 async def closed_operator(c:CallbackQuery):
     await c.answer("🚫 Этот оператор закрыт", show_alert=True)
+    @def
 @router.callback_query(F.data.startswith("operator:"))
 async def operator(c:CallbackQuery,state:FSMContext):
     op=c.data.split(":",1)[1]
