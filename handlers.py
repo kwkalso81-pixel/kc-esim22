@@ -349,7 +349,6 @@ async def status(c:CallbackQuery):
         except Exception:pass
         await audit(c.from_user.id,"status",f"{tid}:{st}")
     await c.answer("Обновлено" if uid else "Заявка не найдена",show_alert=not bool(uid))
-
 @router.callback_query(F.data.startswith("priority:"))
 async def priority(c:CallbackQuery):
     if not admin(c.from_user.id):return await c.answer("Нет доступа",show_alert=True)
