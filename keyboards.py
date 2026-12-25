@@ -100,3 +100,14 @@ def reply_menu(lang="ru"):
         [KeyboardButton(text=t["support"]), KeyboardButton(text=t["about"])],
         [KeyboardButton(text=t["service"])],
     ], resize_keyboard=True)
+ADMIN_ITEMS=[
+    ("📋 Заявки","adm:list:all"),("📊 Статистика","adm:analytics"),("👥 Пользователи","adm:users"),
+    ("📣 Рассылки","adm:broadcast"),("🛡 Блокировки","adm:users"),("⭐ VIP-клиенты","adm:vip_users"),
+    ("🗄 Архив","adm:archive"),("📄 Экспорт CSV","adm:csv"),("⚙️ Настройки","adm:settings"),("✉️ Операторы","adm:ops"),
+    ("📜 Журнал действий","adm:audit"),("💾 Резервные копии","adm:backup"),("💬 Шаблоны ответов","adm:templates_manage"),
+    ("🔎 Поиск заявок","adm:search"),("🕒 Планировщик","adm:schedule"),("🟢 Состояние системы","adm:health"),
+    ("🆕 Новые","adm:list:new"),("🔄 В работе","adm:list:active"),("✅ Выполненные","adm:list:done"),("⬅️ Клиентский режим","adm:client")
+]
+def admin_reply_kb():
+    rows=[ADMIN_ITEMS[i:i+3] for i in range(0,len(ADMIN_ITEMS),3)]
+    return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=a) for a,b in r] for r in rows],resize_keyboard=True)
