@@ -52,7 +52,7 @@ async def language_set(c:CallbackQuery):
     async with Session() as s:
         u=await s.get(User,c.from_user.id)
         if u:u.language=lang;await s.commit()
-    await c.message.answer("Язык сохранён." if lang=="ru" else "Language saved.",reply_markup=main_menu(lang))
+    await c.message.answer("Язык сохранён." if lang=="ru" else "Language saved.",reply_markup=reply_menu(lang))
     await c.answer()
 
 @router.message(F.text.in_({"➕ Создать заявку","➕ Create ticket","✍️ Создать заявку","✍️ Create request"}))
