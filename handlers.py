@@ -60,10 +60,10 @@ async def new_ticket(m:Message,state:FSMContext):
     if await register_user(m.from_user):return await m.answer("⛔")
     await state.set_state(Flow.description)
     await m.answer("Выберите оператора:",reply_markup=operators_kb())
-    @router.callback_query(F.data=="home")
+@router.callback_query(F.data=="home")
 async def home(c:CallbackQuery,state:FSMContext):
-await state.clear(); lang=await language_of(c.from_user.id)
-await c.message.answer("Главное меню",reply_markup=main_menu(lang));await c.answer()
+    await state.clear(); lang=await language_of(c.from_user.id)
+    await c.message.answer("Главное меню",reply_markup=main_menu(lang));await c.answer()
 @router.callback_query(F.data.startswith("menu:"))
 async def menu_cb(c:CallbackQuery,state:FSMContext):
     action=c.data.split(":",1)[1]
