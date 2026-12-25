@@ -51,7 +51,7 @@ def ticket_actions(tid, archived=False):
          InlineKeyboardButton(text="🟨 В работе",callback_data=f"status:{tid}:active")],
         [InlineKeyboardButton(text="🟩 Выполнена",callback_data=f"status:{tid}:done"),
          InlineKeyboardButton(text="🟥 Отклонена",callback_data=f"status:{tid}:rejected")],
-        [InlineKeyboardButton(text="⚡ Приоритет",callback_data=f"priority:{tid}:Ваш QR код в приоритете")],
+        [InlineKeyboardButton(text="⚡ Приоритет",callback_data=f"priority:{tid}:Ваш QR код в приоритете"),
          InlineKeyboardButton(text="✉️ Ответить",callback_data=f"reply:{tid}")],        
         [InlineKeyboardButton(text="📝 Заметка",callback_data=f"note:{tid}"),
          InlineKeyboardButton(text="🧾 История",callback_data=f"history:{tid}")],
