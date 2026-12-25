@@ -4,7 +4,7 @@ from aiogram import Router, F
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, CallbackQuery, BufferedInputFile, InlineKeyboardMarkup, InlineKeyboardButton, FSInputFile
+from aiogram.types import Message, CallbackQuery, BufferedInputFile, InlineKeyboardMarkup, InlineKeyboardButton, FSInputFile, ReplyKeyboardRemove
 from config import settings
 from database import Session, register_user, language_of, engine, init_db
 from models import User, Ticket, TicketReply
@@ -236,6 +236,7 @@ async def client_reply_send(m:Message,state:FSMContext):
 @router.message(Command("admin"))
 async def admin_panel(m:Message):
     if not admin(m.from_user.id):return
+    await m.answer("🛡 Админ-режим: клиентские кнопки скрыты.",reply_markup=ReplyKeyboardRemove())
     await m.answer("╔════════════════════╗\n<b>KЦ / ADMIN CORE</b>\n╚════════════════════╝\nПолный доступ администратора.",reply_markup=admin_menu())
 
 @router.callback_query(F.data.startswith("adm:"))
