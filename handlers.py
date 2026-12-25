@@ -59,7 +59,7 @@ async def language_set(c:CallbackQuery):
 async def new_ticket(m:Message,state:FSMContext):
     if await register_user(m.from_user):return await m.answer("⛔")
     await state.set_state(Flow.description)
-    await m.answer("Выберите оператора:",reply_markup=operators_kb())
+    await m.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:",reply_markup=operators_kb())
 @router.callback_query(F.data=="home")
 async def home(c:CallbackQuery,state:FSMContext):
     await state.clear(); lang=await language_of(c.from_user.id)
@@ -71,7 +71,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
     if action=="create":
         if await register_user(c.from_user): return await c.message.answer("🚫")
         await state.set_state(Flow.description)
-        await c.message.answer("Выберите оператора:" if lang=="ru" else "Choose an operator:",reply_markup=operators_kb())
+        await c.message.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:" if lang=="ru" else "Choose an operator:",reply_markup=operators_kb())
     elif action=="orders":
         async with Session() as s:
             items=list(await s.scalars(_import__('sqlalchemy').select(Ticket).where(Ticket.user_id==c.from_user.id,Ticket.is_archived==False)))
