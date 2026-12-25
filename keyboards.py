@@ -60,3 +60,16 @@ def ticket_actions(tid, archived=False):
          InlineKeyboardButton(text="🔗 Объединить",callback_data=f"merge:{tid}")]
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
+def reply_menu(lang="ru"):
+    t = {"ru": {"create": "✍️ Создать заявку", "orders": "📦 Мои заявки",
+               "lang": "🌐 Язык: Русский ▼", "vip": "⭐ VIP статус",
+               "support": "💬 Поддержка", "about": "ℹ️ О нас", "service": "📊 О сервисе"},
+         "en": {"create": "✍️ Create request", "orders": "📦 My requests",
+               "lang": "🌐 Language: English ▼", "vip": "⭐ VIP status",
+               "support": "💬 Support", "about": "ℹ️ About us", "service": "📊 Service info"}}[lang]
+    return ReplyKeyboardMarkup(keyboard=[
+        [KeyboardButton(text=t["create"]), KeyboardButton(text=t["orders"])],
+        [KeyboardButton(text=t["lang"]), KeyboardButton(text=t["vip"])],
+        [KeyboardButton(text=t["support"]), KeyboardButton(text=t["about"])],
+        [KeyboardButton(text=t["service"])],
+    ], resize_keyboard=True)
