@@ -106,10 +106,12 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
         text="Операторы: БТВ, Газпром, Альфа. Поддержка заявок и ответы администратора доступны через меню бота." if lang=="ru" else "Operators: BTB, Gazprom, Alfa. Ticket support and admin replies are available via the bot menu."
         await c.message.answer(text)
     await c.answer()
-@router.callback_query(F.data.startswith("operator:"))
+@router.callback_query(F.data.startswith("closed:"))
+async def closed_operator(c:CallbackQuery):
+    await c.answer("🚫 Этот оператор закрыт", show_alert=True)
 async def operator(c:CallbackQuery,state:FSMContext):
     op=c.data.split(":",1)[1]
-    if op not in {"ВТБ", "Газпром", "Альфа"}: return await c.answer("Недопустимый оператор", show_alert=True)
+    if op not in {name for name, icon in OPERATORS}: return await c.answer("Недопустимый оператор", show_alert=True)
     await state.update_data(operator=op,photos=[])
     await state.set_state(Flow.description)
     await c.message.answer(f"Оператор: {op}\nОтправьте описание заявки.")
@@ -288,6 +290,15 @@ async def admin_actions(c:CallbackQuery,state:FSMContext):
     elif action=="backup":
         path=await backup_database()
         await c.message.answer_document(BufferedInputFile.from_file(path)) if path else await c.message.answer("Для PostgreSQL настройте внешний backup.")
+    elif action=="ops":
+        await c.message.answer("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
+    elif action=="optoggle":
+        name=c.data.split(":",1)[1]
+        st=ops_status(); st[name]=not st.get(name,True)
+        os.makedirs("data",exist_ok=True)
+        with open("data/operator_status.json","w") as f: json.dump(st,f)
+        await c.message.edit_text("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
+        await c.answer(("🟢 "+name+" открыт") if st[name] else ("🔴 "+name+" закрыт"))
     elif action=="settings":
         await c.message.answer("⚙️ Налаштування системи\nАдміністратори: 7782128805, 9193308942 (SUPERADMIN)\nОператори: ВТБ, Газпром, Альфа\nМови: ru (за замовчуванням), en\nМаксимум фото на заявку: 5\nНагадування: кожні налаштовані години\nДля зміни секретів та параметрів використовуйте змінні середовища .env.")
     elif action=="restore":
