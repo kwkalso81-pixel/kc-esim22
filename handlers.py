@@ -300,9 +300,9 @@ async def admin_actions(c:CallbackQuery,state:FSMContext):
         await m.answer("🛡 Админ-режим: клиентские кнопки скрыты.",reply_markup=ReplyKeyboardRemove())
         await m.answer("╔════════════════════╗\n<b>KЦ / ADMIN CORE</b>\n╚════════════════════╝\nПолный доступ администратора.",reply_markup=admin_menu())
     elif action=="client":
-    lang=await language_of(c.from_user.id)
-    await c.message.answer("🔙 Клиентский режим включён.",reply_markup=reply_menu(lang))
-    await c.answer()
+        lang=await language_of(c.from_user.id)
+        await c.message.answer("🔙 Клиентский режим включён.",reply_markup=reply_menu(lang))
+        await c.answer()
 elif action=="ops":
     await c.message.answer("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
     elif action=="optoggle":
