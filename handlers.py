@@ -674,3 +674,26 @@ async def background(bot):
         except Exception as e:
             await event("ERROR",str(e))
         await asyncio.sleep(30)
+        class _FakeMsg:
+    def __init__(self,m): self._m=m
+    async def edit_text(self,text,reply_markup=None,**k):
+        return await self._m.answer(text,reply_markup=reply_markup,**k)
+    async def edit_reply_markup(self,*a,**k): pass
+    def __getattr__(self,n): return getattr(self._m,n)
+        class _FakeC:
+    def __init__(self,m,data):
+        self.data=data
+        self._m=m
+        self._msg=_FakeMsg(m)
+    @property
+    def message(self): return self._msg
+    def __getattr__(self,n): return getattr(self._m,n)
+    async def answer(self,*a,**k): pass
+        @router.message(F.text)
+async def admin_reply_tap(m:Message,state:FSMContext):
+    if not admin(m.from_user.id): return
+    cb=None
+    for a,b in ADMIN_ITEMS:
+        if a==m.text: cb=b; break
+    if cb is None: return
+    await admin_actions(_FakeC(m,cb), state)
