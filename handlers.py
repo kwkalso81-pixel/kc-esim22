@@ -298,8 +298,10 @@ async def status(c:CallbackQuery):
     uid=await set_status(tid,st,c.from_user.id)
     if uid:
         try:
-            lang=await language_of(uid)
-            msg=f"Статус заявки #{tid}: {st}" if lang=="ru" else f"Ticket #{tid} status: {st}"
+           lang=await language_of(uid)
+            names={"new": ("Новая", "New"), "active": ("Активна", "Active"), "done": ("Выполнена", "Done"), "rejected": ("Отклонена", "Rejected"), "cancelled": ("Отменена", "Cancelled")}
+            ru_st, en_st = names.get(st, (st, st))
+            msg=f"Статус заявки #{tid}: {ru_st}" if lang=="ru" else f"Ticket #{tid} status: {en_st}"
             await c.bot.send_message(uid,msg)
             if st=="done":
                 kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=f"{i}⭐",callback_data=f"rate:{tid}:{i}") for i in range(1,6)]])
