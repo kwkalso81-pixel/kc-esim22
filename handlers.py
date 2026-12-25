@@ -109,7 +109,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
 @router.callback_query(F.data.startswith("closed:"))
 async def closed_operator(c:CallbackQuery):
     await c.answer("🚫 Этот оператор закрыт", show_alert=True)
-    @router.callback_query(F.data.startswith("operator:"))
+@router.callback_query(F.data.startswith("operator:"))
 async def operator(c:CallbackQuery,state:FSMContext):
     op=c.data.split(":",1)[1]
     if op not in {name for name, icon in OPERATORS}: return await c.answer("Недопустимый оператор", show_alert=True)
