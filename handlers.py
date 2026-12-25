@@ -297,8 +297,14 @@ async def admin_actions(c:CallbackQuery,state:FSMContext):
     elif action=="backup":
         path=await backup_database()
         await c.message.answer_document(BufferedInputFile.from_file(path)) if path else await c.message.answer("Для PostgreSQL настройте внешний backup.")
-    elif action=="ops":
-        await c.message.answer("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
+        await m.answer("🛡 Админ-режим: клиентские кнопки скрыты.",reply_markup=ReplyKeyboardRemove())
+        await m.answer("╔════════════════════╗\n<b>KЦ / ADMIN CORE</b>\n╚════════════════════╝\nПолный доступ администратора.",reply_markup=admin_menu())
+    elif action=="client":
+    lang=await language_of(c.from_user.id)
+    await c.message.answer("🔙 Клиентский режим включён.",reply_markup=reply_menu(lang))
+    await c.answer()
+elif action=="ops":
+    await c.message.answer("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
     elif action=="optoggle":
         name=c.data.split(":",1)[1]
         st=ops_status(); st[name]=not st.get(name,True)
