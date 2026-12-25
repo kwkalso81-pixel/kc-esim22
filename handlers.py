@@ -351,15 +351,13 @@ async def status(c:CallbackQuery):
     await c.answer("Обновлено" if uid else "Заявка не найдена",show_alert=not bool(uid))
  @router.callback_query(F.data.startswith("priority:"))
  async def priority(c:CallbackQuery):
-    if not admin(c.from_user.id):return await c.answer("Нет доступа",show_alert=True)
-    tid=int(c.data.split(":")[1]);p=await set_priority(tid);await audit(c.from_user.id,"priority",f"{tid}:{p}");await c.answer(str(p))
-
+     if not admin(c.from_user.id):return await c.answer("Нет доступа",show_alert=True)
+     tid=int(c.data.split(":")[1]);p=await set_priority(tid);await audit(c.from_user.id,"priority",f"{tid}:{p}");await c.answer(str(p))
 @router.callback_query(F.data.startswith("reply:"))
 async def reply_start(c:CallbackQuery,state:FSMContext):
     if not admin(c.from_user.id):return await c.answer("Нет доступа",show_alert=True)
     tid=int(c.data.split(":")[1]);await state.update_data(ticket_id=tid);await state.set_state(Flow.reply)
     await c.message.answer(f"Отправьте ответ для заявки #{tid} (текст или фото):");await c.answer()
-
 @router.message(Flow.reply)
 async def reply_send(m:Message,state:FSMContext):
     if not admin(m.from_user.id):return
