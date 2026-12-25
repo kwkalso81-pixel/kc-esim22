@@ -1,3 +1,4 @@
+import json
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 def main_menu(lang="ru"):
     labels = {
@@ -17,15 +18,40 @@ def main_menu(lang="ru"):
      InlineKeyboardButton(text=labels["about"], callback_data="menu:about")],
     [InlineKeyboardButton(text=labels["service"], callback_data="menu:service")],
 ])
+OPERATORS = [
+    ("АЛЬФА", "🅰️"), ("ВТБ", "🟦"), ("Газпром", "🔵"), ("Добросвязь", "🟪"),
+    ("Ростелеком", "🟣"), ("Миранда", "🔶"), ("ТМобайл", "🟧"), ("Сбер", "🟩"),
+    ("Теле2", "2️⃣"), ("МТС", "🟥"), ("Билайн", "🟨"), ("Мегафон", "💠"),
+    ("7Телеком", "7️⃣"), ("Волна", "🌊"), ("ПСБ", "🏦"),
+]
+
+def ops_status():
+    try:
+        with open("data/operator_status.json") as f: return json.load(f)
+    except Exception: return {}
 
 def operators_kb():
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="◈ ВТБ",callback_data="operator:ВТБ")],
-        [InlineKeyboardButton(text="◈ Газпром",callback_data="operator:Газпром")],
-        [InlineKeyboardButton(text="◈ Альфа",callback_data="operator:Альфа")],
-         [InlineKeyboardButton(text="◈ Ростелеком",callback_data="operator:Ростелеком")],
-        [InlineKeyboardButton(text="↩️ Назад",callback_data="home")]])
+    st = ops_status()
+    rows = []
+    for i, (name, icon) in enumerate(OPERATORS):
+        ok = st.get(name, True)
+        mark = "🟢" if ok else "🔴"
+        cb = f"operator:{name}" if ok else f"closed:{name}"
+        if i // 2 >= len(rows): rows.append([])
+        rows[i // 2].append(InlineKeyboardButton(text=f"{mark} {icon} {name}", callback_data=cb))
+    rows.append([InlineKeyboardButton(text="↩️ Назад", callback_data="home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
+def ops_admin_kb():
+    st = ops_status()
+    rows = []
+    for i, (name, icon) in enumerate(OPERATORS):
+        ok = st.get(name, True)
+        lbl = f"🟢 ОТКРЫТ {icon} {name}" if ok else f"🔴 ЗАКРЫТ {icon} {name}"
+        if i // 2 >= len(rows): rows.append([])
+        rows[i // 2].append(InlineKeyboardButton(text=lbl, callback_data=f"optoggle:{name}"))
+    rows.append([InlineKeyboardButton(text="🔄 Обновить", callback_data="adm:ops")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 def language_kb():
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Русский",callback_data="lang:ru"),
         InlineKeyboardButton(text="English",callback_data="lang:en")]])
