@@ -689,7 +689,7 @@ class _FakeC:
     def message(self): return self._msg
     def __getattr__(self,n): return getattr(self._m,n)
     async def answer(self,*a,**k): pass
-        @router.message(F.text)
+    @router.message(F.text)
 async def admin_reply_tap(m:Message,state:FSMContext):
     if not admin(m.from_user.id): return
     cb=None
