@@ -345,8 +345,8 @@ async def status(c:CallbackQuery):
            await c.bot.send_message(uid,msg)
            if st=="done":
                kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=f"{i}⭐",callback_data=f"rate:{tid}:{i}") for i in range(1,6)]])
-               await c.bot.send_message(uid,"Оцените обслуживание / Rate the service:",reply_markup=kb)
-       except Exception:pass
+               await c.bot.send_message(uid,"Оцените обслуживание / Rate the service:",reply_markup=kb)        
+        except Exception:pass
        await audit(c.from_user.id,"status",f"{tid}:{st}")
    await c.answer("Обновлено" if uid else "Заявка не найдена",show_alert=not bool(uid))
 @router.callback_query(F.data.startswith("priority:"))
