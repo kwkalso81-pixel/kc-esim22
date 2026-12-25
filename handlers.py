@@ -263,7 +263,7 @@ async def client_reply_send(m:Message,state:FSMContext):
 async def admin_panel(m:Message):
     if not admin(m.from_user.id):return
     await m.answer("🛡 Админ-режим: клиентские кнопки скрыты.",reply_markup=ReplyKeyboardRemove())
-    await m.answer("╔════════════════════╗\n<b>KЦ / ADMIN CORE</b>\n╚════════════════════╝\nПолный доступ администратора.",reply_markup=admin_menu())
+    await m.answer("╔════════════════════╗\n<b>KЦ / ADMIN CORE</b>\n╚════════════════════╝\nПолный доступ администратора.",reply_markup=admin_reply_kb())
 
 @router.callback_query(F.data.startswith("adm:"))
 async def admin_actions(c:CallbackQuery,state:FSMContext):
@@ -674,13 +674,13 @@ async def background(bot):
         except Exception as e:
             await event("ERROR",str(e))
         await asyncio.sleep(30)
-        class _FakeMsg:
+class _FakeMsg:
     def __init__(self,m): self._m=m
     async def edit_text(self,text,reply_markup=None,**k):
         return await self._m.answer(text,reply_markup=reply_markup,**k)
     async def edit_reply_markup(self,*a,**k): pass
     def __getattr__(self,n): return getattr(self._m,n)
-        class _FakeC:
+class _FakeC:
     def __init__(self,m,data):
         self.data=data
         self._m=m
