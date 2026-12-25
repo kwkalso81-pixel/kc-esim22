@@ -4,7 +4,7 @@ from models import *
 from datetime import datetime, timedelta, date
 import os, shutil, sqlite3
 
-async def audit(uid, action, details=""):, 
+async def audit(uid, action, details=""):
     async with Session() as s:
         s.add(AuditLog(admin_id=uid,action=action,details=details)); await s.commit()
 
