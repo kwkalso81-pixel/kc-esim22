@@ -341,14 +341,14 @@ async def status(c:CallbackQuery):
            lang=await language_of(uid)
            names={"new": ("Новая", "New"), "active": ("Активна", "Active"), "done": ("Выполнена", "Done"), "rejected": ("Отклонена", "Rejected"), "cancelled": ("Отменена", "Cancelled")}
            ru_st, en_st = names.get(st, (st, st))
-            msg=f"Статус заявки #{tid}: {ru_st}" if lang=="ru" else f"Ticket #{tid} status: {en_st}"
-            await c.bot.send_message(uid,msg)
-            if st=="done":
-                kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=f"{i}⭐",callback_data=f"rate:{tid}:{i}") for i in range(1,6)]])
-                await c.bot.send_message(uid,"Оцените обслуживание / Rate the service:",reply_markup=kb)
-        except Exception:pass
-        await audit(c.from_user.id,"status",f"{tid}:{st}")
-    await c.answer("Обновлено" if uid else "Заявка не найдена",show_alert=not bool(uid))
+           msg=f"Статус заявки #{tid}: {ru_st}" if lang=="ru" else f"Ticket #{tid} status: {en_st}"
+           await c.bot.send_message(uid,msg)
+           if st=="done":
+               kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=f"{i}⭐",callback_data=f"rate:{tid}:{i}") for i in range(1,6)]])
+               await c.bot.send_message(uid,"Оцените обслуживание / Rate the service:",reply_markup=kb)
+       except Exception:pass
+       await audit(c.from_user.id,"status",f"{tid}:{st}")
+   await c.answer("Обновлено" if uid else "Заявка не найдена",show_alert=not bool(uid))
 @router.callback_query(F.data.startswith("priority:"))
 async def priority(c:CallbackQuery):
     if not admin(c.from_user.id):return await c.answer("Нет доступа",show_alert=True)
