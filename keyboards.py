@@ -15,6 +15,7 @@ def operators_kb():
         [InlineKeyboardButton(text="◈ ВТБ",callback_data="operator:ВТБ")],
         [InlineKeyboardButton(text="◈ Газпром",callback_data="operator:Газпром")],
         [InlineKeyboardButton(text="◈ Альфа",callback_data="operator:Альфа")],
+         [InlineKeyboardButton(text="◈ Ростелеком",callback_data="operator:Ростелеком")],
         [InlineKeyboardButton(text="↩️ Назад",callback_data="home")]])
 
 def language_kb():
