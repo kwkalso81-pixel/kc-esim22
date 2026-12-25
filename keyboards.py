@@ -8,7 +8,7 @@ def main_menu(lang="ru"):
            "lang": "🌐 Language: English ▼", "vip": "⭐ VIP status",
            "support": "💬 Support", "about": "ℹ️ About us", "service": "📊 Service info"}
 }[lang]
-return InlineKeyboardMarkup(inline_keyboard=[
+    return InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text=labels["create"], callback_data="menu:create"),
      InlineKeyboardButton(text=labels["orders"], callback_data="menu:orders")],
     [InlineKeyboardButton(text=labels["lang"], callback_data="menu:lang"),
