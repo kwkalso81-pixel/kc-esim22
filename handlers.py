@@ -133,7 +133,7 @@ async def description(m:Message,state:FSMContext):
     if not d.get("operator"): return await m.answer("Сначала выберите оператора кнопкой «Создать заявку».")
     await state.update_data(description=m.text)
     await state.set_state(Flow.photos)
-    await m.answer("📎 Пришлите фото заявки прикрепив номер телефона/стоимость тарифа если он не оплачен.")
+        await m.answer("📎 Пришлите фото заявки прикрепив номер телефона/стоимость тарифа если он не оплачен.")
     @router.message(Flow.description,F.photo)
 async def photo_first(m:Message,state:FSMContext):
     d=await state.get_data()
