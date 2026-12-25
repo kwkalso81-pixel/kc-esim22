@@ -73,7 +73,7 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
         async with Session() as s:
             items=list(await s.scalars(_import__('sqlalchemy').select(Ticket).where(Ticket.user_id==c.from_user.id,Ticket.is_archived==False)))
         if not items: return await c.message.answer("Заявок пока нет." if lang=="ru" else "No tickets yet.")
-            labels={"new":"🟦 Новая","active":"🟨 В работе","done":"🟩 Выполнена","rejected":"🟥 Отклонена"}
+        labels={"new":"🟦 Новая","active":"🟨 В работе","done":"🟩 Выполнена","rejected":"🟥 Отклонена"}
         en={"new":"New","active":"Active","done":"Done","rejected":"Rejected"}
         for t in items:
             rows=[]
