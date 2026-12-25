@@ -134,6 +134,22 @@ async def description(m:Message,state:FSMContext):
     await state.update_data(description=m.text)
     await state.set_state(Flow.photos)
     await m.answer("📎 Пришлите фото заявки прикрепив номер телефона/стоимость тарифа если он не оплачен.")
+    @router.message(Flow.description,F.photo)
+async def photo_first(m:Message,state:FSMContext):
+    d=await state.get_data()
+    cap=(m.caption or "").strip()
+    if cap:
+        tid=await create_ticket(m.from_user.id,d["operator"],cap,[m.photo[-1].file_id])
+        for uid in settings.admins:
+            try: await m.bot.send_message(uid,f"🆕 Новая заявка #{tid}\nОператор: {d['operator']}\nКлиент: {m.from_user.id}")
+            except Exception: pass
+        lang=await language_of(m.from_user.id)
+        await state.clear()
+        await m.answer(f"✅ Заявка #{tid} создана.",reply_markup=reply_menu(lang))
+    else:
+        await state.update_data(photos=[m.photo[-1].file_id])
+        await state.set_state(Flow.photos)
+        await m.answer("📎 Фото получено. Теперь напишите описание заявки текстом.")
 
 @router.message(Flow.photos,F.photo)
 async def photo(m:Message,state:FSMContext):
@@ -150,6 +166,7 @@ async def photo(m:Message,state:FSMContext):
     else:
         await add_photo(tid,m.photo[-1].file_id)
         await m.answer(f"📎 Фото добавлено к заявке #{tid}.")
+
 @router.message(F.text.in_({"📂 Мои заявки","📂 My tickets","📦 Мои заявки","📦 My requests"}))
 async def my_tickets(m:Message):
     async with Session() as s:
