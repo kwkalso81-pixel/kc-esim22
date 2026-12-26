@@ -59,7 +59,10 @@ async def language_set(c:CallbackQuery):
 async def new_ticket(m:Message,state:FSMContext):
     if await register_user(m.from_user):return await m.answer("⛔")
     await state.set_state(Flow.description)
-    await m.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:",reply_markup=operators_kb())
+    async with Session() as s:
+        u=await s.get(User,m.from_user.id)
+    kb=operators_kb_vip() if (u and u.is_vip) else operators_kb()
+    await m.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:",reply_markup=kb)
 @router.callback_query(F.data=="home")
 async def home(c:CallbackQuery,state:FSMContext):
     await state.clear(); lang=await language_of(c.from_user.id)
@@ -71,7 +74,10 @@ async def menu_cb(c:CallbackQuery,state:FSMContext):
     if action=="create":
         if await register_user(c.from_user): return await c.message.answer("🚫")
         await state.set_state(Flow.description)
-        await c.message.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:" if lang=="ru" else "Choose an operator:",reply_markup=operators_kb())
+        async with Session() as s:
+            u=await s.get(User,c.from_user.id)
+        kb=operators_kb_vip() if (u and u.is_vip) else operators_kb()
+        await c.message.answer("Выберите оператора, скиньте сначала описание для QR номер телефона и стоимость тарифа, отправьте а уже после загружайте сам QR код:" if lang=="ru" else "Choose an operator:",reply_markup=kb)
     elif action=="orders":
         async with Session() as s:
             items=list(await s.scalars(_import__('sqlalchemy').select(Ticket).where(Ticket.user_id==c.from_user.id,Ticket.is_archived==False)))
@@ -336,6 +342,15 @@ async def admin_actions(c:CallbackQuery,state:FSMContext):
         with open("data/operator_status.json","w") as f: json.dump(st,f)
         await c.message.edit_text("🛠 Управление операторами:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_admin_kb())
         await c.answer(("🟢 "+name+" открыт") if st[name] else ("🔴 "+name+" закрыт"))
+    elif action=="vipops":
+        await c.message.answer("⭐ Управление VIP-кнопками:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_vip_admin_kb())
+    elif action=="viptoggle":
+        name=c.data.split(":",1)[1]
+        st=ops_status_vip(); st[name]=not st.get(name,True)
+        os.makedirs("data",exist_ok=True)
+        with open("data/vip_operator_status.json","w") as f: json.dump(st,f)
+        await c.message.edit_text("⭐ Управление VIP-кнопками:\nНажмите на оператора, чтобы переключить.",reply_markup=ops_vip_admin_kb())
+        await c.answer(("🟢 "+name+" открыт для VIP") if st[name] else ("🔴 "+name+" закрыт для VIP"))
     elif action=="settings":
         await c.message.answer("⚙️ Налаштування системи\nАдміністратори: 7782128805, 9193308942 (SUPERADMIN)\nОператори: ВТБ, Газпром, Альфа\nМови: ru (за замовчуванням), en\nМаксимум фото на заявку: 5\nНагадування: кожні налаштовані години\nДля зміни секретів та параметрів використовуйте змінні середовища .env.")
     elif action=="restore":
@@ -489,6 +504,12 @@ async def user_manage(c:CallbackQuery):
             u=await s.get(User,uid)
             if u:u.is_vip=not u.is_vip;await s.commit();value=u.is_vip
         await audit(c.from_user.id,"vip",f"{uid}:{value}");await c.answer("VIP обновлён")
+        if u:
+            try:
+                lang2=await language_of(uid)
+                msg=("⭐ Вам выдан VIP-статус! Спасибо, что вы с КС e-SIM." if value else "⭐ VIP-статус снят.") if lang2=="ru" else ("⭐ You have been granted VIP status. Thank you for being with KC e-SIM!" if value else "⭐ VIP status removed.")
+                await c.bot.send_message(uid,msg)
+            except Exception:pass
 
 @router.callback_query(F.data.startswith("audience:"))
 async def broadcast_audience(c:CallbackQuery,state:FSMContext):
@@ -591,8 +612,13 @@ async def vip_cmd(m:Message):
     async with Session() as s:
         u=await s.get(User,uid)
         if not u:return await m.answer("Пользователь не найден.")
-        u.is_vip=not u.is_vip;await s.commit()
+        u.is_vip=not u.is_vip;await s.commit();value=u.is_vip
     await audit(m.from_user.id,"vip",str(uid));await m.answer("VIP переключён.")
+    try:
+        lang2=await language_of(uid)
+        msg=("⭐ Вам выдан VIP-статус! Спасибо, что вы с КС e-SIM." if value else "⭐ VIP-статус снят.") if lang2=="ru" else ("⭐ You have been granted VIP status. Thank you for being with KC e-SIM!" if value else "⭐ VIP status removed.")
+        await m.bot.send_message(uid,msg)
+    except Exception:pass
 
 @router.message(Flow.restore, F.document)
 async def restore_database(m:Message,state:FSMContext):
