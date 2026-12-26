@@ -25,6 +25,14 @@ OPERATORS = [
     ("7Телеком", "7️⃣"), ("Волна", "🌊"), ("ПСБ", "🏦"),
 ]
 
+# ЦЕНЫ ДЛЯ VIP-КЛИЕНТОВ: меняйте числа в кавычках — они появятся на кнопках
+VIP_PRICES = {
+    "АЛЬФА": "75 $", "ВТБ": "60 $", "Газпром": "55 $", "Добросвязь": "40 $",
+    "Ростелеком": "35 $", "Миранда": "40 $", "ТМобайл": "40 $", "Сбер": "50 $",
+    "Теле2": "40 $", "МТС": "30 $", "Билайн": "30 $", "Мегафон": "30 $",
+    "7Телеком": "30 $", "Волна": "45 $", "ПСБ": "35 $",
+}
+
 def ops_status():
     try:
         with open("data/operator_status.json") as f: return json.load(f)
@@ -40,6 +48,37 @@ def operators_kb():
         if i // 2 >= len(rows): rows.append([])
         rows[i // 2].append(InlineKeyboardButton(text=f"{mark} {icon} {name}", callback_data=cb))
     rows.append([InlineKeyboardButton(text="↩️ Назад", callback_data="home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def operators_kb_vip():
+    st = ops_status_vip()
+    rows = []
+    for i, (name, icon) in enumerate(OPERATORS):
+        ok = st.get(name, True)
+        mark = "🟢" if ok else "🔴"
+        cb = f"operator:{name}" if ok else f"closed:{name}"
+        price = VIP_PRICES.get(name, "") if ok else ""
+        label = f"{mark} {icon} {name} — {price}" if price else f"{mark} {icon} {name}"
+        if i // 2 >= len(rows): rows.append([])
+        rows[i // 2].append(InlineKeyboardButton(text=label, callback_data=cb))
+    rows.append([InlineKeyboardButton(text="↩️ Назад", callback_data="home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def ops_status_vip():
+    try:
+        with open("data/vip_operator_status.json") as f: return json.load(f)
+    except Exception: return {}
+
+def ops_vip_admin_kb():
+    st = ops_status_vip()
+    rows = []
+    for i, (name, icon) in enumerate(OPERATORS):
+        ok = st.get(name, True)
+        price = VIP_PRICES.get(name, "")
+        lbl = f"🟢 ОТКРЫТ {icon} {name} — {price}" if ok else f"🔴 ЗАКРЫТ {icon} {name} — {price}"
+        if i // 2 >= len(rows): rows.append([])
+        rows[i // 2].append(InlineKeyboardButton(text=lbl, callback_data=f"viptoggle:{name}"))
+    rows.append([InlineKeyboardButton(text="🔄 Обновить", callback_data="adm:vipops")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 def ops_admin_kb():
@@ -61,7 +100,7 @@ def admin_menu():
     items = [
         ("📋 Заявки", "adm:list:all"), ("📊 Статистика", "adm:analytics"), ("👥 Пользователи", "adm:users"),
         ("📣 Рассылки", "adm:broadcast"), ("🛡 Блокировки", "adm:users"), ("⭐ VIP-клиенты", "adm:vip_users"),
-        ("🗄 Архив", "adm:archive"), ("📄 Экспорт CSV", "adm:csv"), ("⚙️ Настройки", "adm:settings"), ("✉️ Операторы", "adm:ops"),
+        ("🗄 Архив", "adm:archive"), ("📄 Экспорт CSV", "adm:csv"), ("⚙️ Настройки", "adm:settings"), ("✉️ Операторы", "adm:ops"), ("⭐ VIP-кнопки", "adm:vipops"),
         ("📜 Журнал действий", "adm:audit"), ("💾 Резервные копии", "adm:backup"), ("💬 Шаблоны ответов", "adm:templates_manage"),
         ("🔎 Поиск заявок", "adm:search"), ("🕒 Планировщик", "adm:schedule"), ("🟢 Состояние системы", "adm:health"),
         ("🆕 Новые", "adm:list:new"), ("🔄 В работе", "adm:list:active"), ("✅ Выполненные", "adm:list:done"), ("⬅️ Клиентский режим", "adm:client")
@@ -103,7 +142,7 @@ def reply_menu(lang="ru"):
 ADMIN_ITEMS=[
     ("📋 Заявки","adm:list:all"),("📊 Статистика","adm:analytics"),("👥 Пользователи","adm:users"),
     ("📣 Рассылки","adm:broadcast"),("🛡 Блокировки","adm:users"),("⭐ VIP-клиенты","adm:vip_users"),
-    ("🗄 Архив","adm:archive"),("📄 Экспорт CSV","adm:csv"),("⚙️ Настройки","adm:settings"),("✉️ Операторы","adm:ops"),
+    ("🗄 Архив","adm:archive"),("📄 Экспорт CSV","adm:csv"),("⚙️ Настройки","adm:settings"),("✉️ Операторы","adm:ops"),("⭐ VIP-кнопки","adm:vipops"),
     ("📜 Журнал действий","adm:audit"),("💾 Резервные копии","adm:backup"),("💬 Шаблоны ответов","adm:templates_manage"),
     ("🔎 Поиск заявок","adm:search"),("🕒 Планировщик","adm:schedule"),("🟢 Состояние системы","adm:health"),
     ("🆕 Новые","adm:list:new"),("🔄 В работе","adm:list:active"),("✅ Выполненные","adm:list:done"),("⬅️ Клиентский режим","adm:client")
