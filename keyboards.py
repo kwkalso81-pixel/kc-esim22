@@ -136,16 +136,17 @@ def ticket_actions(tid, archived=False):
 def reply_menu(lang="ru", url=None):
     t = {"ru": {"create": "✍️ Создать заявку", "orders": "📦 Мои заявки",
                "lang": "🌐 Язык: Русский ▼", "vip": "⭐ VIP статус",
-               "support": "💬 Поддержка", "about": "ℹ️ О нас", "service": "📊 О сервисе", "app": "📱 Приложение"},
+               "support": "💬 Поддержка", "about": "ℹ️ О нас", "service": "📊 О сервисе", "top": "🏆 Топ недели", "app": "📱 Приложение"},
          "en": {"create": "✍️ Create request", "orders": "📦 My requests",
                "lang": "🌐 Language: English ▼", "vip": "⭐ VIP status",
-               "support": "💬 Support", "about": "ℹ️ About us", "service": "📊 Service info", "app": "📱 App"}}[lang]
+               "support": "💬 Support", "about": "ℹ️ About us", "service": "📊 Service info", "top": "🏆 Weekly top", "app": "📱 App"}}[lang]
     return ReplyKeyboardMarkup(keyboard=[
         [KeyboardButton(text=t["app"], web_app=WebAppInfo(url=url or WEBAPP_URL))],
         [KeyboardButton(text=t["create"]), KeyboardButton(text=t["orders"])],
         [KeyboardButton(text=t["lang"]), KeyboardButton(text=t["vip"])],
         [KeyboardButton(text=t["support"]), KeyboardButton(text=t["about"])],
         [KeyboardButton(text=t["service"])],
+        [KeyboardButton(text=t["top"])],
     ], resize_keyboard=True)
 ADMIN_ITEMS=[
     ("📋 Заявки","adm:list:all"),("📊 Статистика","adm:analytics"),("👥 Пользователи","adm:users"),

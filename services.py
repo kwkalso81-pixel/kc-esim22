@@ -12,12 +12,12 @@ async def event(level, message):
     async with Session() as s:
         s.add(SystemEvent(level=level,message=message)); await s.commit()
 
-async def create_ticket(uid, op, body, photos):
+async def create_ticket(uid, op, body, photos, priority="normal"):
     async with Session() as s:
         # Idempotency guard: avoid duplicate submissions caused by rapid retries.
         recent=await s.scalar(select(Ticket).where(Ticket.user_id==uid,Ticket.operator==op,Ticket.text==body,Ticket.created_at>=datetime.utcnow()-timedelta(seconds=20)).order_by(Ticket.id.desc()).limit(1))
         if recent:return recent.id
-        t=Ticket(user_id=uid,operator=op,text=body); s.add(t); await s.flush()
+        t=Ticket(user_id=uid,operator=op,text=body,priority=priority); s.add(t); await s.flush()
         for f in photos: s.add(TicketPhoto(ticket_id=t.id,file_id=f))
         await s.commit(); return t.id
         
@@ -31,7 +31,11 @@ async def list_tickets(status="all", limit=30, archived=False):
     async with Session() as s:
         q=select(Ticket).where(Ticket.is_archived==archived).order_by(Ticket.created_at.desc()).limit(limit)
         if status!="all": q=q.where(Ticket.status==status)
-        return list((await s.scalars(q)).all())
+        items=list((await s.scalars(q)).all())
+    # Заявки с приоритетом (в т.ч. автоматический VIP-приоритет) — в начало списка.
+    rank={"urgent":0,"high":1,"normal":2}
+    items.sort(key=lambda t: rank.get(t.priority,2))
+    return items
 
 async def photos(tid):
     async with Session() as s: return list((await s.scalars(select(TicketPhoto).where(TicketPhoto.ticket_id==tid))).all())
