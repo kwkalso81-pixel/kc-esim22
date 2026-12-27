@@ -1,4 +1,4 @@
-import asyncio, csv, html, io, json, os, shutil, sqlite3, tempfile, sqlalchemy
+import asyncio, csv, html, io, json, os, random, shutil, sqlite3, tempfile, sqlalchemy
 from datetime import datetime, timedelta
 from aiogram import Router, F
 from aiogram.filters import Command, CommandStart
@@ -18,18 +18,105 @@ def esc(x):
     # Экранирование пользовательского текста: бот шлёт сообщения в HTML-режиме,
     # иначе «<» в тексте заявки рвёт разметку и Telegram отклоняет сообщение.
     return html.escape(str(x or ""))
-def webapp_params(user_id, vip=False):
-    # Данные для мини-приложения: VIP-флаг, админ-флаг, закрытые операторы, VIP-цены
+# ── Экономика: кошелёк выплат, серверный баланс монеток, ежедневка, колесо, магазин, топ недели ──
+WALLET_FILE="data/payouts.json"
+COINS_SRV="data/coins_server.json"
+WEEK_FILE="data/coins_week.json"
+REFS_FILE="data/refs.json"
+REF_BONUS=10.0
+SHOP_ITEMS={"payout10":{"title":"Бонус к выплате $10","coins":30000000}}
+DAILY_BASE=100; DAILY_STEP=50; DAILY_MAX=500
+WHEEL_PRIZES=[(45,50),(30,100),(15,200),(7,500),(2,1000),(1,10000)]
+
+def _jf(path,default):
+    try:
+        with open(path) as f: return json.load(f)
+    except Exception: return default
+def _jsave(path,d):
+    os.makedirs("data",exist_ok=True)
+    with open(path,"w") as f: json.dump(d,f,ensure_ascii=False)
+def fmt(n): return f"{int(n):,}".replace(","," ")
+
+def wallet_load(): return _jf(WALLET_FILE,{})
+def wallet_save(d): _jsave(WALLET_FILE,d)
+def payout_add(uid,amount_usd,note,kind="bonus"):
+    w=wallet_load(); e=w.setdefault(str(uid),{"pending":[],"paid":[]})
+    e["pending"].append({"date":datetime.now().strftime("%d.%m.%Y %H:%M"),"amount":float(amount_usd),"note":note,"kind":kind})
+    wallet_save(w)
+def payout_paid(uid,amount_usd,note=""):
+    w=wallet_load(); e=w.setdefault(str(uid),{"pending":[],"paid":[]})
+    rest=float(amount_usd)
+    for p in e["pending"]:
+        if rest<=0: break
+        take=min(float(p.get("amount",0)),rest)
+        p["amount"]=round(float(p.get("amount",0))-take,2); rest-=take
+    e["pending"]=[p for p in e["pending"] if p.get("amount",0)>0.001]
+    e["paid"].append({"date":datetime.now().strftime("%d.%m.%Y %H:%M"),"amount":float(amount_usd),"note":note})
+    wallet_save(w)
+
+def week_key():
+    d=datetime.now().isocalendar(); return f"{d[0]}-W{d[1]:02d}"
+def srv_load(): return _jf(COINS_SRV,{})
+def srv_save(d): _jsave(COINS_SRV,d)
+def week_load():
+    w=_jf(WEEK_FILE,{})
+    if w.get("week")!=week_key(): w={"week":week_key(),"entries":{}}
+    w.setdefault("entries",{}); return w
+def coins_top(n=3):
+    w=week_load()
+    items=sorted(w["entries"].items(),key=lambda kv:kv[1].get("coins",0),reverse=True)[:n]
+    return [{"name":v.get("name","?"),"coins":int(v.get("coins",0))} for _,v in items]
+def coins_avail(uid):
+    s=srv_load().get(str(uid),{})
+    return max(0,int(s.get("total",0))-int(s.get("spent",0)))
+def coins_add(uid,name,coins):
+    if int(coins)<=0: return
+    s=srv_load(); e=s.setdefault(str(uid),{"total":0,"spent":0,"last_daily":"","streak":0,"last_wheel":""})
+    e["total"]=int(e.get("total",0))+int(coins); e["name"]=name[:64]
+    srv_save(s)
+    w=week_load(); en=w["entries"].setdefault(str(uid),{"coins":0,"name":name})
+    en["coins"]=int(en.get("coins",0))+int(coins); en["name"]=name[:64]
+    _jsave(WEEK_FILE,w)
+def _user_name(from_user):
+    return ((from_user.first_name or "").strip() or "Игрок")[:64]
+
+def refs_load(): return _jf(REFS_FILE,{})
+def refs_save(d): _jsave(REFS_FILE,d)
+async def referral_check(bot,uid):
+    # Реферальный бонус: приглашённый сдал первую заявку — пригласившему +$10 к выплате.
+    r=refs_load(); e=r.get(str(uid))
+    if not e or e.get("paid"): return
+    e["paid"]=True; refs_save(r)
+    ref=int(e.get("ref") or 0)
+    payout_add(ref,REF_BONUS,f"Реферальный бонус: игрок {uid} сдал первую заявку",kind="referral")
+    try:
+        await bot.send_message(ref,f"🎉 Ваш приглашённый игрок сдал первую заявку — вам начислен бонус ${int(REF_BONUS)} к выплате!\n💰 Проверить: /my")
+    except Exception: pass
+
+async def _tickets_for(uid):
+    async with Session() as s:
+        items=(await s.scalars(sqlalchemy.select(Ticket).where(Ticket.user_id==uid,Ticket.is_archived==False).order_by(Ticket.id.desc()).limit(10))).all()
+    return [{"id":t.id,"operator":t.operator,"status":t.status} for t in items]
+
+def webapp_params(user_id, vip=False, tickets=None):
+    # Данные для мини-приложения: VIP-флаг, админ-флаг, закрытые операторы, VIP-цены,
+    # серверный баланс монеток, флаги ежедневки/колеса, топ-3 недели и список заявок.
     closed=[n for n,_ in OPERATORS if not ops_status().get(n,True)]
     vclosed=[n for n,_ in OPERATORS if not ops_status_vip().get(n,True)]
+    today=datetime.now().strftime("%Y-%m-%d")
+    s=srv_load().get(str(user_id),{})
     return {"vip":1 if vip else 0,"adm":1 if admin(user_id) else 0,
-            "closed":closed,"vclosed":vclosed,"prices":VIP_PRICES}
+            "closed":closed,"vclosed":vclosed,"prices":VIP_PRICES,
+            "coins":coins_avail(user_id),"daily":s.get("last_daily")==today,
+            "streak":int(s.get("streak",0)),"wheel":s.get("last_wheel")==today,
+            "top3":coins_top(),"tickets":tickets or [],
+            "t":int(datetime.now().timestamp())}
 async def app_url_for(user_id):
     vip=False
     async with Session() as s:
         u=await s.get(User,user_id)
         vip=bool(u and u.is_vip)
-    return webapp_url(webapp_params(user_id,vip))
+    return webapp_url(webapp_params(user_id,vip,tickets=await _tickets_for(user_id)))
 
 async def sync_menu_button(bot,user_id):
     # Персональная кнопка меню (слева от поля ввода) с теми же параметрами,
@@ -37,7 +124,7 @@ async def sync_menu_button(bot,user_id):
     try:
         await bot.set_chat_menu_button(chat_id=user_id,
             menu_button=MenuButtonWebApp(text="📱 Приложение",
-                web_app=WebAppInfo(url=webapp_url(webapp_params(user_id, await _is_vip(user_id))))))
+                web_app=WebAppInfo(url=webapp_url(webapp_params(user_id, await _is_vip(user_id), tickets=await _tickets_for(user_id))))))
     except Exception:
         pass
 
@@ -69,6 +156,15 @@ async def send_ticket(target,t):
 async def start(m:Message,state:FSMContext):
     await state.clear()
     if await register_user(m.from_user): return await m.answer("⛔ Доступ ограничен.")
+    # Реферальная ссылка: /start REF<id> — запоминаем пригласившего.
+    try: _parts=(m.text or "").split()
+    except Exception: _parts=[]
+    if len(_parts)>1 and _parts[1].upper().startswith("REF") and _parts[1][3:].isdigit():
+        _rid=int(_parts[1][3:])
+        if _rid!=m.from_user.id:
+            _r=refs_load()
+            if str(m.from_user.id) not in _r:
+                _r[str(m.from_user.id)]={"ref":_rid,"paid":False}; refs_save(_r)
     lang=await language_of(m.from_user.id)
     welcome=settings.welcome_text_ru if lang=="ru" else settings.welcome_text_en
     link=settings.start_link.lstrip("@")
@@ -214,6 +310,7 @@ async def photo_first(m:Message,state:FSMContext):
         lang=await language_of(m.from_user.id)
         await state.set_state(Flow.photos)
         await state.update_data(ticket_id=tid)
+        await referral_check(m.bot,m.from_user.id)
         await m.answer(f"✅ Заявка #{tid} создана. Ещё фото — добавится к ней.",reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
     else:
         await state.update_data(photos=[m.photo[-1].file_id])
@@ -244,6 +341,7 @@ async def photo(m:Message,state:FSMContext):
             except Exception: pass
         lang=await language_of(m.from_user.id)
         await state.update_data(ticket_id=tid)
+        await referral_check(m.bot,m.from_user.id)
         await m.answer(f"✅ Заявка #{tid} создана. Ещё фото — добавится к ней.",reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
     elif len(await photos(tid))>=settings.max_photos:
         return await m.answer(f"К заявке #{tid} уже приложено {settings.max_photos} фото — максимум. Создайте новую заявку, если нужно ещё.")
@@ -272,6 +370,7 @@ async def text_after_photo(m:Message,state:FSMContext):
         except Exception: pass
     lang=await language_of(m.from_user.id)
     await state.update_data(ticket_id=tid)
+    await referral_check(m.bot,m.from_user.id)
     await m.answer(f"✅ Заявка #{tid} создана. Ещё фото — добавится к ней.",reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
 @router.message(F.web_app_data)
 async def webapp_ticket(m:Message,state:FSMContext):
@@ -279,6 +378,14 @@ async def webapp_ticket(m:Message,state:FSMContext):
     except Exception: return await m.answer("Не удалось прочитать данные из приложения.")
     if d.get("type")=="admintoggle":
         return await webapp_admintoggle(m,d)
+    if d.get("type")=="submitcoins":
+        return await webapp_submitcoins(m,d)
+    if d.get("type")=="daily":
+        return await webapp_daily(m,d)
+    if d.get("type")=="wheel":
+        return await webapp_wheel(m,d)
+    if d.get("type")=="shopbuy":
+        return await webapp_shopbuy(m,d)
     if d.get("type")!="ticket": return await m.answer("Неизвестное действие из приложения.")
     op=str(d.get("operator") or "").strip()
     desc=str(d.get("description") or "").strip()
@@ -302,17 +409,28 @@ async def webapp_ticket(m:Message,state:FSMContext):
     else:
         txt=f"✅ Ticket #{tid} created via the app.\nNow send the QR code photo in the chat — it will be attached."
     await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+    await referral_check(m.bot,m.from_user.id)
     await sync_menu_button(m.bot,m.from_user.id)
 async def webapp_admintoggle(m:Message,d:dict):
     if not admin(m.from_user.id): return await m.answer("⛔ Нет доступа.")
     set_name=d.get("set")
+    changes=d.get("changes")
     ops=d.get("ops")
-    if set_name=="ops": path="data/operator_status.json"; label="Обычные операторы"
-    elif set_name=="vops": path="data/vip_operator_status.json"; label="VIP-операторы"
+    if set_name=="ops": path="data/operator_status.json"; label="Обычные операторы"; cur=ops_status()
+    elif set_name=="vops": path="data/vip_operator_status.json"; label="VIP-операторы"; cur=ops_status_vip()
     else: return await m.answer("Неизвестный набор операторов.")
-    if not isinstance(ops,dict): return await m.answer("Некорректные данные из приложения.")
     names={n for n,_ in OPERATORS}
-    st={n:bool(ops.get(n,True)) for n in names}
+    if isinstance(changes,dict):
+        # Точечное применение: меняем только те операторы, которые админ переключил в приложении.
+        # Полный срез из приложения мог быть устаревшим (кнопка меню обновляется с задержкой),
+        # поэтому нетронутым операторам оставляем актуальное состояние сервера.
+        st=dict(cur)
+        for k,v in changes.items():
+            if k in names: st[k]=bool(v)
+        for n in names: st.setdefault(n,True)
+    elif isinstance(ops,dict):
+        st={n:bool(ops.get(n,True)) for n in names}
+    else: return await m.answer("Некорректные данные из приложения.")
     os.makedirs("data",exist_ok=True)
     with open(path,"w") as f: json.dump(st,f)
     await sync_menu_button(m.bot,m.from_user.id)
@@ -321,6 +439,114 @@ async def webapp_admintoggle(m:Message,d:dict):
     txt=f"✅ {label}: обновлено из приложения." if lang=="ru" else f"✅ {label}: updated via the app."
     txt+="\n🔴 Закрытые: "+(", ".join(closed) if closed else ("нет" if lang=="ru" else "none"))
     await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+async def webapp_submitcoins(m:Message,d:dict):
+    # Игрок «сдаёт» монетки из мини-приложения: переводим накопленное локально
+    # на серверный баланс и показываем топ недели.
+    try: sent=int(d.get("coins") or 0)
+    except Exception: sent=0
+    if sent<0: sent=0
+    if sent>0: coins_add(m.from_user.id,_user_name(m.from_user),sent)
+    w=week_load()
+    rk=sorted(w["entries"].items(),key=lambda kv:kv[1].get("coins",0),reverse=True)
+    medals={1:"🥇",2:"🥈",3:"🥉"}
+    lines=[]; place=None
+    for i,(k,v) in enumerate(rk,1):
+        if k==str(m.from_user.id): place=i
+        if i<=3:
+            who=esc(v.get("name","?"))+(" (вы)" if k==str(m.from_user.id) else "")
+            lines.append(f'{medals.get(i,"")} {who} — {int(v.get("coins",0))} 🪙')
+    avail=coins_avail(m.from_user.id)
+    lang=await language_of(m.from_user.id)
+    head=f"🪙 Монетки переведены на сервер: +{fmt(sent)} 🪙\n💰 Баланс: {fmt(avail)} 🪙\n\n🏆 Топ-3 недели:\n" if lang=="ru" else f"🪙 Coins transferred: +{fmt(sent)} 🪙\n💰 Balance: {fmt(avail)} 🪙\n\n🏆 Top-3 of the week:\n"
+    txt=head+("\n".join(lines) if lines else ("Пока пусто — вы первый!" if lang=="ru" else "Empty — you are the first!"))
+    if place and place>3:
+        txt+=f"\n\nВаше место за неделю: {place}. Играйте дальше и сдавайте монетки снова!" if lang=="ru" else f"\n\nYour place this week: {place}."
+    await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+    await sync_menu_button(m.bot,m.from_user.id)
+async def webapp_daily(m:Message,d:dict):
+    s=srv_load(); e=s.setdefault(str(m.from_user.id),{"total":0,"spent":0,"last_daily":"","streak":0,"last_wheel":""})
+    today=datetime.now().strftime("%Y-%m-%d")
+    yesterday=(datetime.now()-timedelta(days=1)).strftime("%Y-%m-%d")
+    lang=await language_of(m.from_user.id)
+    if e.get("last_daily")==today:
+        txt=(f"🎁 Ежедневный бонус уже получен сегодня (серия: {int(e.get('streak',0))} 🔥).\nЗавтра бонус будет больше — не теряйте серию!" if lang=="ru"
+             else "🎁 Daily bonus already claimed today. Come back tomorrow!")
+    else:
+        streak=int(e.get("streak",0))+1 if e.get("last_daily")==yesterday else 1
+        e["streak"]=streak; e["last_daily"]=today
+        amount=min(DAILY_MAX,DAILY_BASE+(streak-1)*DAILY_STEP)
+        srv_save(s)
+        coins_add(m.from_user.id,_user_name(m.from_user),amount)
+        txt=(f"🎁 Ежедневный бонус: +{fmt(amount)} 🪙\n🔥 Серия дней: {streak}. Каждый день подряд бонус растёт до {fmt(DAILY_MAX)} 🪙." if lang=="ru"
+             else f"🎁 Daily bonus: +{fmt(amount)} 🪙 (streak: {streak})")
+    await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+    await sync_menu_button(m.bot,m.from_user.id)
+async def webapp_wheel(m:Message,d:dict):
+    s=srv_load(); e=s.setdefault(str(m.from_user.id),{"total":0,"spent":0,"last_daily":"","streak":0,"last_wheel":""})
+    today=datetime.now().strftime("%Y-%m-%d")
+    lang=await language_of(m.from_user.id)
+    if e.get("last_wheel")==today:
+        txt="🎡 Сегодняшняя прокрутка уже использована. Возвращайтесь завтра!" if lang=="ru" else "🎡 Wheel already used today. Come back tomorrow!"
+    else:
+        e["last_wheel"]=today
+        bag=[]
+        for _wgt,amt in WHEEL_PRIZES: bag+=[amt]*_wgt
+        amount=int(random.choice(bag))
+        srv_save(s)
+        coins_add(m.from_user.id,_user_name(m.from_user),amount)
+        txt=(f"🎡 Колесо фортуны: +{fmt(amount)} 🪙!\nВозвращайтесь завтра — прокрутка бесплатная." if lang=="ru"
+             else f"🎡 Wheel of fortune: +{fmt(amount)} 🪙!")
+    await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+    await sync_menu_button(m.bot,m.from_user.id)
+async def webapp_shopbuy(m:Message,d:dict):
+    item=SHOP_ITEMS.get(str(d.get("item") or ""))
+    if not item: return await m.answer("Такого товара нет.")
+    lang=await language_of(m.from_user.id)
+    avail=coins_avail(m.from_user.id); need=int(item["coins"])
+    if avail<need:
+        txt=(f"🛒 «{item['title']}» стоит {fmt(need)} 🪙.\nВаш баланс: {fmt(avail)} 🪙 — не хватает {fmt(need-avail)} 🪙.\nПродолжайте играть и сдавать монетки!" if lang=="ru"
+             else f"🛒 Not enough coins: need {fmt(need)}, you have {fmt(avail)}.")
+        return await m.answer(txt)
+    s=srv_load(); e=s.setdefault(str(m.from_user.id),{"total":0,"spent":0,"last_daily":"","streak":0,"last_wheel":""})
+    e["spent"]=int(e.get("spent",0))+need; srv_save(s)
+    payout_add(m.from_user.id,10.0,f"Обмен {fmt(need)} монеток на {item['title']}",kind="shop")
+    for uid in settings.admins:
+        try: await m.bot.send_message(uid,f"🛒 Обмен монеток: {esc(_user_name(m.from_user))} ({m.from_user.id}) обменял {fmt(need)} 🪙 на «{item['title']}». Начислите бонус при следующей выплате.")
+        except Exception: pass
+    txt=(f"🎉 Обмен выполнен! «{item['title']}» добавлен к выплате.\n💰 Остаток: {fmt(avail-need)} 🪙\nАдминистрация уведомлена — бонус получите при следующей выплате." if lang=="ru"
+         else f"🎉 Exchange done! «{item['title']}» added to your payout.")
+    await m.answer(txt,reply_markup=reply_menu(lang,url=await app_url_for(m.from_user.id)))
+    await sync_menu_button(m.bot,m.from_user.id)
+@router.message(Command("my"))
+async def my_wallet(m:Message):
+    w=wallet_load().get(str(m.from_user.id)) or {"pending":[],"paid":[]}
+    pend=w.get("pending",[]); paid=w.get("paid",[])
+    sp=sum(float(p.get("amount",0)) for p in pend); totp=sum(float(p.get("amount",0)) for p in paid)
+    lang=await language_of(m.from_user.id)
+    lines=["💰 <b>Мой кошелёк</b>",""]
+    lines.append("⏳ К выплате: $"+f"{sp:.2f}".rstrip("0").rstrip("."))
+    for p in pend: lines.append(f"  • {esc(p.get('note',''))} — ${p.get('amount',0):g} ({p.get('date','')})")
+    if not pend: lines.append("  • пока ничего. Играйте в приложении — 30 000 000 монеток = $10 к выплате!")
+    lines.append("")
+    lines.append("✅ Выплачено всего: $"+f"{totp:.2f}".rstrip("0").rstrip("."))
+    for p in paid[-5:]: lines.append(f"  • {p.get('date','')} — ${p.get('amount',0):g} {esc(p.get('note',''))}")
+    link=f"https://t.me/{settings.start_link.lstrip('@')}?start=REF{m.from_user.id}"
+    kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="👥 Пригласить друга (бонус $10)",url=link)]])
+    await m.answer("\n".join(lines),reply_markup=kb)
+@router.message(Command("pay"))
+async def pay_cmd(m:Message):
+    if not admin(m.from_user.id): return await m.answer("⛔ Нет доступа.")
+    parts=(m.text or "").split(maxsplit=3)
+    if len(parts)<3:
+        return await m.answer("Формат: /pay <ID> <сумма_долл> [комментарий]\nНапример: /pay 7782128805 10 бонус за заявку\nСумма снимается с «к выплате» пользователя.")
+    try:
+        uid=int(parts[1]); amount=float(parts[2].replace(",","."))
+    except ValueError: return await m.answer("Некорректный ID или сумма.")
+    note=parts[3] if len(parts)>3 else "Выплата администрацией"
+    payout_paid(uid,amount,note)
+    try: await m.bot.send_message(uid,f"💵 Вам выплачено ${amount:g}!\n💰 История: /my")
+    except Exception: pass
+    await m.answer(f"✅ Выплата ${amount:g} пользователю {uid} записана.")
 @router.message(F.text.in_({"📂 Мои заявки","📂 My tickets","📦 Мои заявки","📦 My requests"}))
 async def my_tickets(m:Message):
     async with Session() as s:
